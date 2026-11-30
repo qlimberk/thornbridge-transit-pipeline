@@ -13,12 +13,18 @@ dependencies = [
 [project.optional-dependencies]
 dev = [
     "pytest>=8.3.0",
-    "ruff>=0.7.0",
+    "ruff>=0.15.1",
 ]
 
 [tool.ruff]
 line-length = 100
 target-version = "py311"
+feat/cr1-zone-revenue
 
 [tool.pytest.ini_options]
 pythonpath = ["."]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]
+main
