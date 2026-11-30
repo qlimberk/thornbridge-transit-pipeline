@@ -1,4 +1,4 @@
-# Week 3 – Data Quality Analysis
+# Week 3 â€“ Data Quality Analysis
 
 ## 1. Project Overview
 
@@ -143,35 +143,47 @@ this investigation.
 
 ## 6. Duplicate Records Analysis
 
-A preliminary duplicate check was performed
-using the following fields:
+A duplicate-key analysis was performed using six fields:
 
 - Pickup timestamp
 - Drop-off timestamp
 - Pickup location ID
 - Drop-off location ID
+- Trip distance
+- Fare amount
 
-The analysis produced the following results:
+### Six-Field Duplicate Analysis
 
 | Metric | Count |
 |--------|------:|
 | Total Trips | 41,168,145 |
-| Unique Combinations | 40,617,447 |
-| Possible Duplicate Combinations | 550,698 |
+| Unique Combinations | 41,165,406 |
+| Duplicate Groups | 2,739 |
+| Extra Records | 2,739 |
+| Maximum Repetitions per Group | 2 |
+
+### Extended Seven-Field Duplicate Analysis
+
+The analysis was extended by including `total_amount` as a seventh field.
+
+| Metric | Count |
+|--------|------:|
+| Duplicate Groups | 4 |
+| Extra Records | 4 |
+
+Four groups contained identical values across all seven selected fields. Each group contained exactly two records.
+
+The four groups were observed on February 8, July 17, October 13, and October 22, 2024.
 
 ### Observations
 
-- The analysis identified 550,698 records
-  belonging to repeated combinations of the
-  selected fields.
-- These records are considered possible duplicates,
-  not confirmed duplicate trips.
-- Different trips may share the same timestamps
-  and location IDs.
-- Further investigation is required before
-  classifying or removing any records.
+- The six-field analysis identified 2,739 repeated groups.
+- Including `total_amount` reduced the matching groups to four.
+- These four groups are classified as potential exact duplicates.
+- Identical recorded attributes alone do not prove that two records represent the same real-world trip.
+- Further source-level verification is required before confirming or removing these records.
 
-No records were deleted or modified.
+No records were deleted or modified during this analysis.
 
 ---
 
@@ -217,9 +229,9 @@ No records were deleted or modified.
    including 2002, 2008, 2009, 2023, 2025, and 2026.
 4. The average trip duration in 2024 was 17.47 minutes.
 5. The maximum recorded trip duration was 9767.52 minutes.
-6. A preliminary duplicate check identified
-   550,698 possible duplicate combinations.
-7. No NULL pickup timestamps, NULL drop-off timestamps,
+6. The six-field duplicate analysis identified 2,739 repeated groups.
+7. An extended seven-field check identified four potential exact duplicate groups.
+8. No NULL pickup timestamps, NULL drop-off timestamps,
    or negative trip durations were identified.
 
 ### Conclusion
