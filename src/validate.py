@@ -9,7 +9,6 @@ DB_PATH = Path("data/fleetsense.duckdb")
 
 def validate_month(month: str) -> dict[str, int]:
     con = duckdb.connect(str(DB_PATH))
-feat/cr1-zone-revenue
     df = pl.from_arrow(
         con.execute(
             "SELECT * FROM raw_trips WHERE source_month = ?", [month]
@@ -22,11 +21,6 @@ feat/cr1-zone-revenue
         )["LocationID"].to_list()
     )
 
-    df = con.execute("SELECT * FROM raw_trips WHERE source_month = ?", [month]).pl()
-
-    valid_zones = set(con.execute("SELECT LocationID FROM dim_zones").pl()["LocationID"].to_list())
-main
-
     # Flag invalid conditions (NFR-02: quarantine with reason code)
     df = df.with_columns(
         pl.when(pl.col("tpep_dropoff_datetime") <= pl.col("tpep_pickup_datetime"))
@@ -35,9 +29,7 @@ main
         .then(pl.lit("NEGATIVE_FARE"))
         .when(pl.col("trip_distance") <= 0)
         .then(pl.lit("NON_POSITIVE_DISTANCE"))
-        .when(
-            ~pl.col("PULocationID").is_in(valid_zones) | ~pl.col("DOLocationID").is_in(valid_zones)
-        )
+        .when(~pl.col("PULocationID").is_in(valid_zones) | ~pl.col("DOLocationID").is_in(valid_zones))
         .then(pl.lit("UNKNOWN_ZONE_ID"))
         .otherwise(pl.lit(None))
         .alias("quarantine_reason")
@@ -51,9 +43,7 @@ main
     con.execute("DELETE FROM clean_trips WHERE source_month = ?", [month])
     con.execute("INSERT INTO clean_trips SELECT * FROM clean_df")
 
-    con.execute(
-        "CREATE TABLE IF NOT EXISTS quarantined_trips AS SELECT * FROM quarantine_df LIMIT 0"
-    )
+    con.execute("CREATE TABLE IF NOT EXISTS quarantined_trips AS SELECT * FROM quarantine_df LIMIT 0")
     con.execute("DELETE FROM quarantined_trips WHERE source_month = ?", [month])
     con.execute("INSERT INTO quarantined_trips SELECT * FROM quarantine_df")
 
