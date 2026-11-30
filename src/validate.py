@@ -9,12 +9,16 @@ DB_PATH = Path("data/fleetsense.duckdb")
 
 def validate_month(month: str) -> dict[str, int]:
     con = duckdb.connect(str(DB_PATH))
-    df = con.execute(
-        "SELECT * FROM raw_trips WHERE source_month = ?", [month]
-    ).pl()
+    df = pl.from_arrow(
+        con.execute(
+            "SELECT * FROM raw_trips WHERE source_month = ?", [month]
+        ).to_arrow_table()
+    )
 
     valid_zones = set(
-        con.execute("SELECT LocationID FROM dim_zones").pl()["LocationID"].to_list()
+        pl.from_arrow(
+            con.execute("SELECT LocationID FROM dim_zones").to_arrow_table()
+        )["LocationID"].to_list()
     )
 
     # Flag invalid conditions (NFR-02: quarantine with reason code)
@@ -49,7 +53,9 @@ def validate_month(month: str) -> dict[str, int]:
         "rows_clean": len(clean_df),
         "rows_quarantined": len(quarantine_df),
     }
-    print(f"[QUALITY {month}] In: {stats['rows_in']:,} | Clean: {stats['rows_clean']:,} | Quarantined: {stats['rows_quarantined']:,}")
+    print(
+        f"[QUALITY {month}] In: {stats['rows_in']:,} | Clean: {stats['rows_clean']:,} | Quarantined: {stats['rows_quarantined']:,}"
+    )
     return stats
 
 
