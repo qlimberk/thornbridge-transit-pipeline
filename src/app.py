@@ -43,7 +43,15 @@ def query_pl(sql: str, params: list | None = None) -> pl.DataFrame:
 
 st.title("🚕 FleetSense: MetroCab Operations & Demand Analytics")
 st.caption("NYC TLC Yellow Taxi Warehouse | Phase 1 Operations Dashboard (with CR-1 Zone Revenue)")
+if not DB_PATH.exists():
+    with st.spinner("Initializing FleetSense warehouse (first boot)..."):
+        from src.build_warehouse import build_warehouse
+        from src.ingest import load_to_duckdb
+        from src.validate import validate_month
 
+        load_to_duckdb(["2025-01"])
+        validate_month("2025-01")
+        build_warehouse()
 if not DB_PATH.exists():
     st.error("Database not found at `data/fleetsense.duckdb`. Run `make skeleton` or `make build` first.")
     st.stop()
