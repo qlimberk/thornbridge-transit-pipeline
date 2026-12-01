@@ -1,10 +1,11 @@
-from datetime import datetime
+﻿from datetime import datetime
 from pathlib import Path
 
 import duckdb
 import polars as pl
 
 from src.build_warehouse import build_warehouse
+from src.validate import validate_month
 
 
 def test_quarantine_logic_catches_bad_rows():
@@ -62,3 +63,288 @@ def test_warehouse_star_schema_and_cr1_builds(tmp_path: Path):
         """
     ).fetchone()
     assert cr1_row == (17.5, 15.0, 2.5)
+
+
+def test_validate_month_applies_business_rules(tmp_path: Path):
+    test_db = tmp_path / "validation_test.duckdb"
+
+    sample = pl.DataFrame(
+        [
+            {
+                "VendorID": 1,
+                "tpep_pickup_datetime": datetime(2025, 1, 1, 10, 0),
+                "tpep_dropoff_datetime": datetime(2025, 1, 1, 10, 15),
+                "passenger_count": 1,
+                "trip_distance": 0.0,
+                "RatecodeID": 1,
+                "store_and_fwd_flag": "N",
+                "PULocationID": 100,
+                "DOLocationID": 101,
+                "payment_type": 1,
+                "fare_amount": 10.0,
+                "extra": 0.0,
+                "mta_tax": 0.5,
+                "tip_amount": 1.0,
+                "tolls_amount": 0.0,
+                "improvement_surcharge": 0.3,
+                "total_amount": 11.8,
+                "congestion_surcharge": 0.0,
+                "Airport_fee": 0.0,
+                "source_month": "2025-01",
+            },
+            {
+                "VendorID": 1,
+                "tpep_pickup_datetime": datetime(2025, 1, 1, 11, 0),
+                "tpep_dropoff_datetime": datetime(2025, 1, 1, 11, 15),
+                "passenger_count": 1,
+                "trip_distance": 2.5,
+                "RatecodeID": 1,
+                "store_and_fwd_flag": "N",
+                "PULocationID": 100,
+                "DOLocationID": 101,
+                "payment_type": 1,
+                "fare_amount": 12.0,
+                "extra": 0.0,
+                "mta_tax": 0.5,
+                "tip_amount": 1.0,
+                "tolls_amount": 0.0,
+                "improvement_surcharge": 0.3,
+                "total_amount": 13.8,
+                "congestion_surcharge": 0.0,
+                "Airport_fee": 0.0,
+                "source_month": "2025-01",
+            },
+            {
+                "VendorID": 1,
+                "tpep_pickup_datetime": datetime(2025, 1, 1, 12, 0),
+                "tpep_dropoff_datetime": datetime(2025, 1, 1, 12, 15),
+                "passenger_count": 1,
+                "trip_distance": -2.0,
+                "RatecodeID": 1,
+                "store_and_fwd_flag": "N",
+                "PULocationID": 100,
+                "DOLocationID": 101,
+                "payment_type": 1,
+                "fare_amount": 10.0,
+                "extra": 0.0,
+                "mta_tax": 0.5,
+                "tip_amount": 1.0,
+                "tolls_amount": 0.0,
+                "improvement_surcharge": 0.3,
+                "total_amount": 11.8,
+                "congestion_surcharge": 0.0,
+                "Airport_fee": 0.0,
+                "source_month": "2025-01",
+            },
+            {
+                "VendorID": 1,
+                "tpep_pickup_datetime": datetime(2025, 1, 1, 13, 0),
+                "tpep_dropoff_datetime": datetime(2025, 1, 1, 13, 15),
+                "passenger_count": 1,
+                "trip_distance": 2.0,
+                "RatecodeID": 1,
+                "store_and_fwd_flag": "N",
+                "PULocationID": 100,
+                "DOLocationID": 101,
+                "payment_type": 1,
+                "fare_amount": -5.0,
+                "extra": 0.0,
+                "mta_tax": 0.5,
+                "tip_amount": 1.0,
+                "tolls_amount": 0.0,
+                "improvement_surcharge": 0.3,
+                "total_amount": 11.8,
+                "congestion_surcharge": 0.0,
+                "Airport_fee": 0.0,
+                "source_month": "2025-01",
+            },
+            {
+                "VendorID": 1,
+                "tpep_pickup_datetime": datetime(2025, 1, 1, 14, 0),
+                "tpep_dropoff_datetime": datetime(2025, 1, 1, 14, 15),
+                "passenger_count": 1,
+                "trip_distance": 2.0,
+                "RatecodeID": 1,
+                "store_and_fwd_flag": "N",
+                "PULocationID": 100,
+                "DOLocationID": 101,
+                "payment_type": 1,
+                "fare_amount": 10.0,
+                "extra": 0.0,
+                "mta_tax": 0.5,
+                "tip_amount": 1.0,
+                "tolls_amount": 0.0,
+                "improvement_surcharge": 0.3,
+                "total_amount": -5.0,
+                "congestion_surcharge": 0.0,
+                "Airport_fee": 0.0,
+                "source_month": "2025-01",
+            },
+            {
+                "VendorID": 1,
+                "tpep_pickup_datetime": datetime(2025, 1, 1, 15, 0),
+                "tpep_dropoff_datetime": datetime(2025, 1, 1, 15, 0),
+                "passenger_count": 1,
+                "trip_distance": 2.0,
+                "RatecodeID": 1,
+                "store_and_fwd_flag": "N",
+                "PULocationID": 100,
+                "DOLocationID": 101,
+                "payment_type": 1,
+                "fare_amount": 10.0,
+                "extra": 0.0,
+                "mta_tax": 0.5,
+                "tip_amount": 1.0,
+                "tolls_amount": 0.0,
+                "improvement_surcharge": 0.3,
+                "total_amount": 11.8,
+                "congestion_surcharge": 0.0,
+                "Airport_fee": 0.0,
+                "source_month": "2025-01",
+            },
+            {
+                "VendorID": 1,
+                "tpep_pickup_datetime": datetime(2025, 1, 1, 16, 0),
+                "tpep_dropoff_datetime": datetime(2025, 1, 2, 17, 0),
+                "passenger_count": 1,
+                "trip_distance": 2.0,
+                "RatecodeID": 1,
+                "store_and_fwd_flag": "N",
+                "PULocationID": 100,
+                "DOLocationID": 101,
+                "payment_type": 1,
+                "fare_amount": 10.0,
+                "extra": 0.0,
+                "mta_tax": 0.5,
+                "tip_amount": 1.0,
+                "tolls_amount": 0.0,
+                "improvement_surcharge": 0.3,
+                "total_amount": 11.8,
+                "congestion_surcharge": 0.0,
+                "Airport_fee": 0.0,
+                "source_month": "2025-01",
+            },
+            {
+                "VendorID": 1,
+                "tpep_pickup_datetime": datetime(2025, 1, 1, 17, 0),
+                "tpep_dropoff_datetime": datetime(2025, 1, 1, 17, 15),
+                "passenger_count": 1,
+                "trip_distance": 2.0,
+                "RatecodeID": 1,
+                "store_and_fwd_flag": "N",
+                "PULocationID": 999,
+                "DOLocationID": 101,
+                "payment_type": 1,
+                "fare_amount": 10.0,
+                "extra": 0.0,
+                "mta_tax": 0.5,
+                "tip_amount": 1.0,
+                "tolls_amount": 0.0,
+                "improvement_surcharge": 0.3,
+                "total_amount": 11.8,
+                "congestion_surcharge": 0.0,
+                "Airport_fee": 0.0,
+                "source_month": "2025-01",
+            },
+            {
+                "VendorID": 1,
+                "tpep_pickup_datetime": None,
+                "tpep_dropoff_datetime": datetime(2025, 1, 1, 18, 15),
+                "passenger_count": 1,
+                "trip_distance": 2.0,
+                "RatecodeID": 1,
+                "store_and_fwd_flag": "N",
+                "PULocationID": 100,
+                "DOLocationID": 101,
+                "payment_type": 1,
+                "fare_amount": 10.0,
+                "extra": 0.0,
+                "mta_tax": 0.5,
+                "tip_amount": 1.0,
+                "tolls_amount": 0.0,
+                "improvement_surcharge": 0.3,
+                "total_amount": 11.8,
+                "congestion_surcharge": 0.0,
+                "Airport_fee": 0.0,
+                "source_month": "2025-01",
+            },
+        ],
+        schema_overrides={
+            "tpep_pickup_datetime": pl.Datetime,
+            "tpep_dropoff_datetime": pl.Datetime,
+        },
+    )
+
+    con = duckdb.connect(str(test_db))
+    con.execute(
+        "CREATE TABLE dim_zones "
+        "(LocationID INTEGER, Borough VARCHAR, Zone VARCHAR)"
+    )
+    con.execute(
+        "INSERT INTO dim_zones VALUES "
+        "(100, 'Manhattan', 'Zone A'), (101, 'Manhattan', 'Zone B')"
+    )
+    con.register("sample_trips", sample.to_arrow())
+    con.execute("CREATE TABLE raw_trips AS SELECT * FROM sample_trips")
+    con.close()
+
+    stats = validate_month("2025-01", db_path=test_db)
+
+    assert stats == {
+        "rows_in": 9,
+        "rows_clean": 2,
+        "rows_quarantined": 7,
+    }
+
+    con = duckdb.connect(str(test_db), read_only=True)
+
+    try:
+        clean_count = con.execute(
+            "SELECT COUNT(*) FROM clean_trips"
+        ).fetchone()[0]
+
+        quarantine_count = con.execute(
+            "SELECT COUNT(*) FROM quarantined_trips"
+        ).fetchone()[0]
+
+        zero_distance_count = con.execute(
+            "SELECT COUNT(*) FROM clean_trips WHERE trip_distance = 0"
+        ).fetchone()[0]
+
+        reasons = con.execute(
+            "SELECT quarantine_reason FROM quarantined_trips"
+        ).fetchall()
+
+        all_reasons = ";".join(row[0] for row in reasons)
+
+        assert clean_count == 2
+        assert quarantine_count == 7
+        assert zero_distance_count == 1
+        assert "NEGATIVE_DISTANCE" in all_reasons
+        assert "NEGATIVE_FARE" in all_reasons
+        assert "NEGATIVE_TOTAL" in all_reasons
+        assert "INVALID_TIMESTAMPS" in all_reasons
+        assert "DURATION_OVER_24_HOURS" in all_reasons
+        assert "UNKNOWN_PICKUP_ZONE" in all_reasons
+        assert "MISSING_PICKUP_TIMESTAMP" in all_reasons
+
+    finally:
+        con.close()
+
+    # Reprocessing the same month must replace its partition, not append duplicates.
+    second_stats = validate_month("2025-01", db_path=test_db)
+    assert second_stats == stats
+
+    con = duckdb.connect(str(test_db), read_only=True)
+
+    try:
+        assert con.execute(
+            "SELECT COUNT(*) FROM clean_trips"
+        ).fetchone()[0] == 2
+
+        assert con.execute(
+            "SELECT COUNT(*) FROM quarantined_trips"
+        ).fetchone()[0] == 7
+
+    finally:
+        con.close()
