@@ -40,7 +40,7 @@ st.caption("2025 | Revenue, Zone Performance and Hourly Demand")
 try:
     con = get_connection()
     st.success("Database connected successfully!")
-except Exception as error:
+except duckdb.Error as error:
     st.error(f"Database connection failed: {error}")
     st.stop()
 
