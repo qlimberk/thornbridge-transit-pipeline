@@ -76,6 +76,10 @@ SELECT
     ROUND(SUM(f.revenue_excl_tolls_surcharges), 2) AS revenue_without_tolls_surcharges,
     ROUND(SUM(f.total_amount) - SUM(f.revenue_excl_tolls_surcharges), 2) AS tolls_and_surcharges_diff,
     ROUND(
+        (SUM(f.total_amount) - SUM(f.revenue_excl_tolls_surcharges))
+        / NULLIF(COUNT(*), 0), 2
+    ) AS avg_surcharge_per_trip,
+    ROUND(
         CASE 
             WHEN SUM(f.total_amount) > 0 
             THEN ((SUM(f.total_amount) - SUM(f.revenue_excl_tolls_surcharges)) / SUM(f.total_amount)) * 100 
