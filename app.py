@@ -1,10 +1,9 @@
-import plotly.express as px
-import pandas as pd
 from pathlib import Path
 
 import duckdb
+import pandas as pd
+import plotly.express as px
 import streamlit as st
-
 # -------------------------------
 # Page Configuration
 # -------------------------------
