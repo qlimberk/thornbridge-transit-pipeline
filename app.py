@@ -1,4 +1,5 @@
 import plotly.express as px
+import pandas as pd
 from pathlib import Path
 
 import duckdb
@@ -110,8 +111,6 @@ def get_kpis(start_date, end_date, selected_location_id):
     return con.execute(query, params).fetchone()
 
 
-import pandas as pd
-
 selected_location_id = None
 
 if selected_zone != "All Zones":
@@ -131,6 +130,7 @@ col1, col2, col3 = st.columns(3)
 col1.metric("Total Trips", f"{kpis[0]:,}")
 col2.metric("Total Revenue", f"${kpis[1]:,.2f}")
 col3.metric("Average Fare", f"${kpis[2]:.2f}")
+
 
 # -------------------------------
 # Zone Performance Ranking
@@ -166,29 +166,37 @@ if selected_zone != "All Zones":
         zone_ranking["zone"] == selected_zone
     ]
 
-zone_ranking = zone_ranking.reset_index(drop=True)
-zone_ranking.index = zone_ranking.index + 1
-st.subheader("Zone Revenue by Pickup Zone")
+st.write("Zone Ranking Rows:", len(zone_ranking))
 
-fig = px.bar(
-    zone_ranking.head(10),
-    x="zone",
-    y="total_revenue",
-    color="borough",
-    title="Top 10 Pickup Zones by Revenue"
-)
+if not zone_ranking.empty:
+    zone_ranking = zone_ranking.reset_index(drop=True)
+    zone_ranking.index = zone_ranking.index + 1
 
-fig.update_layout(xaxis_tickangle=-45)
+    st.subheader("Zone Revenue by Pickup Zone")
 
-st.plotly_chart(fig, use_container_width=True)
-st.dataframe(
-    zone_ranking.style.format({
-        "total_trips": "{:,.0f}",
-        "total_revenue": "${:,.2f}",
-        "average_fare": "${:,.2f}"
-    }),
-    use_container_width=True
-)
+    fig = px.bar(
+        zone_ranking.head(10),
+        x="zone",
+        y="total_revenue",
+        color="borough",
+        title="Top 10 Pickup Zones by Revenue"
+    )
+
+    fig.update_layout(xaxis_tickangle=-45)
+
+    st.plotly_chart(fig, width="stretch")
+
+    st.dataframe(
+        zone_ranking.style.format({
+            "total_trips": "{:,.0f}",
+            "total_revenue": "${:,.2f}",
+            "average_fare": "${:,.2f}"
+        }),
+        width="stretch"
+    )
+else:
+    st.warning("No zone data available for the selected filters.")
+
 # -------------------------------
 # Hourly Demand Analysis
 # -------------------------------
@@ -240,7 +248,4 @@ if not hourly_data.empty:
             "total_trips": "Total Trips"
         }
     )
-
-    st.plotly_chart(fig, use_container_width=True)
-else:
-    st.warning("No hourly demand data available for the selected filters.")
+    st.plotly_chart(fig, width="stretch")
