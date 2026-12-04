@@ -10,7 +10,7 @@ import duckdb
 import polars as pl
 import streamlit as st
 
-DB_PATH = ROOT_DIR / "data" / "fleetsense.duckdb"
+DB_PATH = ROOT_DIR / "data" / "fleetsense_compact.duckdb"
 
 st.set_page_config(
     page_title="FleetSense | MetroCab Operations Analytics",
@@ -28,7 +28,7 @@ st.caption(
 if not DB_PATH.exists():
     st.error(f"Database not found: {DB_PATH}")
     st.info(
-        "Please ensure the FleetSense 2024 database "
+        "Please ensure the FleetSense compact database "
         "is available in the data folder."
     )
     st.stop()
@@ -48,7 +48,7 @@ def load_filters() -> tuple[list[str], list[str]]:
         for r in con.execute(
             """
             SELECT DISTINCT source_month
-            FROM fact_trips
+            FROM trip_summary
             ORDER BY source_month
             """
         ).fetchall()
@@ -108,15 +108,17 @@ st.subheader("1. Executive Overview")
 kpi_df = query_pl(
     f"""
     SELECT
-        COUNT(*) AS total_trips,
-        SUM(f.total_amount) AS gross_revenue,
-        SUM(f.revenue_excl_tolls_surcharges) AS net_revenue,
-        AVG(f.trip_distance) AS avg_distance,
-        AVG(f.trip_duration_min) AS avg_duration
-    FROM fact_trips f
+        SUM(s.trip_count) AS total_trips,
+        SUM(s.gross_revenue) AS gross_revenue,
+        SUM(s.net_revenue) AS net_revenue,
+        SUM(s.distance_sum) / NULLIF(SUM(s.trip_count), 0)
+            AS avg_distance,
+        SUM(s.duration_sum) / NULLIF(SUM(s.trip_count), 0)
+            AS avg_duration
+    FROM trip_summary s
     JOIN dim_zones z
-        ON f.pickup_zone_id = z.LocationID
-    WHERE f.source_month IN ({m_placeholders})
+        ON s.pickup_zone_id = z.LocationID
+    WHERE s.source_month IN ({m_placeholders})
       AND z.Borough IN ({b_placeholders})
     """,
     base_params,
@@ -126,7 +128,7 @@ row = kpi_df.row(0, named=True)
 
 c1, c2, c3, c4, c5 = st.columns(5)
 
-c1.metric("Total Trips", f"{row['total_trips']:,}")
+c1.metric("Total Trips", f"{row['total_trips']:,.0f}")
 c2.metric("Gross Revenue (Incl. Tolls)", f"${row['gross_revenue']:,.2f}")
 c3.metric("Net Revenue (CR-1 Excl. Tolls)", f"${row['net_revenue']:,.2f}")
 c4.metric("Avg Distance", f"{row['avg_distance']:.2f} mi")
@@ -143,13 +145,13 @@ with col_left:
     trend_df = query_pl(
         f"""
         SELECT
-            f.source_month AS Month,
-            COUNT(*) AS Trips,
-            ROUND(SUM(f.total_amount), 2) AS Gross_Revenue
-        FROM fact_trips f
+            s.source_month AS Month,
+            SUM(s.trip_count) AS Trips,
+            ROUND(SUM(s.gross_revenue), 2) AS Gross_Revenue
+        FROM trip_summary s
         JOIN dim_zones z
-            ON f.pickup_zone_id = z.LocationID
-        WHERE f.source_month IN ({m_placeholders})
+            ON s.pickup_zone_id = z.LocationID
+        WHERE s.source_month IN ({m_placeholders})
           AND z.Borough IN ({b_placeholders})
         GROUP BY 1
         ORDER BY 1
@@ -168,19 +170,16 @@ with col_right:
     hourly_df = query_pl(
         f"""
         SELECT
-            a.hour_of_day AS Hour,
+            s.hour_of_day AS Hour,
             CASE
-                WHEN c.is_weekend THEN 'Weekend'
+                WHEN s.is_weekend THEN 'Weekend'
                 ELSE 'Weekday'
             END AS Day_Type,
-            SUM(a.trip_count) AS Trips
-        FROM agg_hourly_zone_demand a
-        JOIN dim_calendar c
-            ON a.pickup_date = c.date_key
+            SUM(s.trip_count) AS Trips
+        FROM hourly_summary s
         JOIN dim_zones z
-            ON a.zone_id = z.LocationID
-        WHERE STRFTIME(a.pickup_date, '%Y-%m')
-              IN ({m_placeholders})
+            ON s.zone_id = z.LocationID
+        WHERE s.source_month IN ({m_placeholders})
           AND z.Borough IN ({b_placeholders})
         GROUP BY 1, 2
         ORDER BY 1
@@ -206,41 +205,38 @@ st.caption(
     "(excluding tolls, congestion surcharge, and airport fees) per zone."
 )
 
-# Apply both selected month and borough filters
 cr1_df = query_pl(
     f"""
     SELECT
-        f.pickup_zone_id AS zone_id,
+        s.pickup_zone_id AS zone_id,
         z.Borough AS borough,
         z.Zone AS zone_name,
-        COUNT(*) AS total_trips,
+        SUM(s.trip_count) AS total_trips,
 
-        ROUND(SUM(f.total_amount), 2)
+        ROUND(SUM(s.gross_revenue), 2)
             AS revenue_with_tolls_surcharges,
 
-        ROUND(SUM(f.revenue_excl_tolls_surcharges), 2)
+        ROUND(SUM(s.net_revenue), 2)
             AS revenue_without_tolls_surcharges,
 
         ROUND(
-            SUM(f.total_amount)
-            - SUM(f.revenue_excl_tolls_surcharges),
+            SUM(s.gross_revenue) - SUM(s.net_revenue),
             2
         ) AS tolls_and_surcharges_diff,
 
         ROUND(
             (
-                SUM(f.total_amount)
-                - SUM(f.revenue_excl_tolls_surcharges)
-            ) / NULLIF(COUNT(*), 0),
+                SUM(s.gross_revenue) - SUM(s.net_revenue)
+            ) / NULLIF(SUM(s.trip_count), 0),
             2
         ) AS avg_surcharge_per_trip
 
-    FROM fact_trips f
+    FROM trip_summary s
 
     LEFT JOIN dim_zones z
-        ON f.pickup_zone_id = z.LocationID
+        ON s.pickup_zone_id = z.LocationID
 
-    WHERE f.source_month IN ({m_placeholders})
+    WHERE s.source_month IN ({m_placeholders})
       AND z.Borough IN ({b_placeholders})
 
     GROUP BY 1, 2, 3
@@ -284,7 +280,7 @@ with b1:
     pay_df = query_pl(
         f"""
         SELECT
-            CASE f.payment_type
+            CASE s.payment_type
                 WHEN 1 THEN 'Credit Card'
                 WHEN 2 THEN 'Cash'
                 WHEN 3 THEN 'No Charge'
@@ -292,15 +288,19 @@ with b1:
                 ELSE 'Other'
             END AS Payment_Method,
 
-            COUNT(*) AS Trips,
-            ROUND(AVG(f.tip_amount), 2) AS Avg_Tip
+            SUM(s.trip_count) AS Trips,
 
-        FROM fact_trips f
+            ROUND(
+                SUM(s.tip_sum) / NULLIF(SUM(s.trip_count), 0),
+                2
+            ) AS Avg_Tip
+
+        FROM trip_summary s
 
         JOIN dim_zones z
-            ON f.pickup_zone_id = z.LocationID
+            ON s.pickup_zone_id = z.LocationID
 
-        WHERE f.source_month IN ({m_placeholders})
+        WHERE s.source_month IN ({m_placeholders})
           AND z.Borough IN ({b_placeholders})
 
         GROUP BY 1
@@ -320,24 +320,28 @@ with b2:
         f"""
         SELECT
             COALESCE(
-                CAST(f.passenger_count AS VARCHAR),
+                CAST(s.passenger_count AS VARCHAR),
                 'Unknown'
             ) AS Passengers,
 
-            COUNT(*) AS Trips,
+            SUM(s.trip_count) AS Trips,
 
-            ROUND(AVG(f.trip_distance), 2)
-                AS Avg_Distance_Mi,
+            ROUND(
+                SUM(s.distance_sum) / NULLIF(SUM(s.trip_count), 0),
+                2
+            ) AS Avg_Distance_Mi,
 
-            ROUND(AVG(f.trip_duration_min), 1)
-                AS Avg_Duration_Min
+            ROUND(
+                SUM(s.duration_sum) / NULLIF(SUM(s.trip_count), 0),
+                1
+            ) AS Avg_Duration_Min
 
-        FROM fact_trips f
+        FROM trip_summary s
 
         JOIN dim_zones z
-            ON f.pickup_zone_id = z.LocationID
+            ON s.pickup_zone_id = z.LocationID
 
-        WHERE f.source_month IN ({m_placeholders})
+        WHERE s.source_month IN ({m_placeholders})
           AND z.Borough IN ({b_placeholders})
 
         GROUP BY 1
