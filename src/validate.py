@@ -61,31 +61,9 @@ def validate_month(month: str, db_path: Path = DB_PATH) -> dict[str, int]:
             pl.when(
                 pickup.is_not_null()
                 & dropoff.is_not_null()
-                & (dropoff <= pickup)
+                & (dropoff < pickup)
             )
             .then(pl.lit("INVALID_TIMESTAMPS")),
-
-            pl.when(
-                pickup.is_not_null()
-                & dropoff.is_not_null()
-                & ((dropoff - pickup).dt.total_seconds() > 86400)
-            )
-            .then(pl.lit("DURATION_OVER_24_HOURS")),
-
-            pl.when(pl.col("fare_amount").is_null())
-            .then(pl.lit("MISSING_FARE")),
-
-            pl.when(pl.col("fare_amount") < 0)
-            .then(pl.lit("NEGATIVE_FARE")),
-
-            pl.when(pl.col("total_amount").is_null())
-            .then(pl.lit("MISSING_TOTAL_AMOUNT")),
-
-            pl.when(pl.col("total_amount") < 0)
-            .then(pl.lit("NEGATIVE_TOTAL")),
-
-            pl.when(pl.col("trip_distance").is_null())
-            .then(pl.lit("MISSING_TRIP_DISTANCE")),
 
             pl.when(pl.col("trip_distance") < 0)
             .then(pl.lit("NEGATIVE_DISTANCE")),
@@ -171,7 +149,6 @@ def validate_month(month: str, db_path: Path = DB_PATH) -> dict[str, int]:
 
     finally:
         con.close()
-
 
 
 TRIP_COLUMNS = [
@@ -319,6 +296,7 @@ def report_possible_duplicates(
 
     finally:
         con.close()
+
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()

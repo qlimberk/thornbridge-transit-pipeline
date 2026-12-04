@@ -1,4 +1,4 @@
-﻿from datetime import datetime
+from datetime import datetime
 from pathlib import Path
 
 import duckdb
@@ -10,22 +10,43 @@ from src.validate import validate_month
 
 def test_quarantine_logic_catches_bad_rows():
     sample = pl.DataFrame({
-        "tpep_pickup_datetime": [datetime(2025, 1, 1, 10, 0), datetime(2025, 1, 1, 10, 30)],
-        "tpep_dropoff_datetime": [datetime(2025, 1, 1, 10, 15), datetime(2025, 1, 1, 10, 10)],
+        "tpep_pickup_datetime": [
+            datetime(2025, 1, 1, 10, 0),
+            datetime(2025, 1, 1, 10, 30),
+        ],
+        "tpep_dropoff_datetime": [
+            datetime(2025, 1, 1, 10, 15),
+            datetime(2025, 1, 1, 10, 10),
+        ],
         "fare_amount": [15.0, -5.0],
         "trip_distance": [2.5, 1.0],
         "PULocationID": [100, 100],
         "DOLocationID": [101, 101],
     })
-    bad_time = sample.filter(pl.col("tpep_dropoff_datetime") <= pl.col("tpep_pickup_datetime"))
+
+    bad_time = sample.filter(
+        pl.col("tpep_dropoff_datetime")
+        < pl.col("tpep_pickup_datetime")
+    )
+
     assert len(bad_time) == 1
 
 
 def test_warehouse_star_schema_and_cr1_builds(tmp_path: Path):
     test_db = tmp_path / "test.duckdb"
+
     con = duckdb.connect(str(test_db))
-    con.execute("CREATE TABLE dim_zones (LocationID INT, Borough VARCHAR, Zone VARCHAR);")
-    con.execute("INSERT INTO dim_zones VALUES (100, 'Manhattan', 'Garment District');")
+
+    con.execute(
+        "CREATE TABLE dim_zones "
+        "(LocationID INT, Borough VARCHAR, Zone VARCHAR);"
+    )
+
+    con.execute(
+        "INSERT INTO dim_zones VALUES "
+        "(100, 'Manhattan', 'Garment District');"
+    )
+
     con.execute("""
         CREATE TABLE clean_trips AS
         SELECT
@@ -45,9 +66,11 @@ def test_warehouse_star_schema_and_cr1_builds(tmp_path: Path):
             1 AS payment_type,
             '2025-01' AS source_month;
     """)
+
     con.close()
 
     counts = build_warehouse(db_path=test_db)
+
     assert counts["dim_calendar"] == 1
     assert counts["fact_trips"] == 1
     assert counts["agg_hourly_zone_demand"] == 1
@@ -62,6 +85,7 @@ def test_warehouse_star_schema_and_cr1_builds(tmp_path: Path):
         FROM mart_zone_revenue_cr1
         """
     ).fetchone()
+
     assert cr1_row == (17.5, 15.0, 2.5)
 
 
@@ -276,14 +300,17 @@ def test_validate_month_applies_business_rules(tmp_path: Path):
     )
 
     con = duckdb.connect(str(test_db))
+
     con.execute(
         "CREATE TABLE dim_zones "
         "(LocationID INTEGER, Borough VARCHAR, Zone VARCHAR)"
     )
+
     con.execute(
         "INSERT INTO dim_zones VALUES "
         "(100, 'Manhattan', 'Zone A'), (101, 'Manhattan', 'Zone B')"
     )
+
     con.register("sample_trips", sample.to_arrow())
     con.execute("CREATE TABLE raw_trips AS SELECT * FROM sample_trips")
     con.close()
@@ -292,8 +319,8 @@ def test_validate_month_applies_business_rules(tmp_path: Path):
 
     assert stats == {
         "rows_in": 9,
-        "rows_clean": 2,
-        "rows_quarantined": 7,
+        "rows_clean": 6,
+        "rows_quarantined": 3,
     }
 
     con = duckdb.connect(str(test_db), read_only=True)
@@ -317,14 +344,11 @@ def test_validate_month_applies_business_rules(tmp_path: Path):
 
         all_reasons = ";".join(row[0] for row in reasons)
 
-        assert clean_count == 2
-        assert quarantine_count == 7
+        assert clean_count == 6
+        assert quarantine_count == 3
         assert zero_distance_count == 1
         assert "NEGATIVE_DISTANCE" in all_reasons
-        assert "NEGATIVE_FARE" in all_reasons
-        assert "NEGATIVE_TOTAL" in all_reasons
-        assert "INVALID_TIMESTAMPS" in all_reasons
-        assert "DURATION_OVER_24_HOURS" in all_reasons
+        assert "INVALID_TIMESTAMPS" not in all_reasons
         assert "UNKNOWN_PICKUP_ZONE" in all_reasons
         assert "MISSING_PICKUP_TIMESTAMP" in all_reasons
 
@@ -340,11 +364,11 @@ def test_validate_month_applies_business_rules(tmp_path: Path):
     try:
         assert con.execute(
             "SELECT COUNT(*) FROM clean_trips"
-        ).fetchone()[0] == 2
+        ).fetchone()[0] == 6
 
         assert con.execute(
             "SELECT COUNT(*) FROM quarantined_trips"
-        ).fetchone()[0] == 7
+        ).fetchone()[0] == 3
 
     finally:
         con.close()

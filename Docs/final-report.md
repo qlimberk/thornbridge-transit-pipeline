@@ -38,7 +38,7 @@ The main objectives of the FleetSense project are:
 
 
 
-3. **Data Quality Validation:** Identify missing or invalid timestamps, negative financial values, invalid zone IDs, and trips with durations exceeding 24 hours.
+3. **Data Quality Validation:** Identify missing or invalid timestamps, negative trip distances, and invalid pickup or drop-off zone IDs according to the agreed validation rules. Allow zero trip distances and do not automatically quarantine trips exceeding 24 hours or records with negative or missing fare and total amounts.
 
 
 
@@ -100,65 +100,37 @@ These tools support the project's data processing, quality validation, analysis,
 
 ## 4. Data Processing & Validation
 
-
-
 The project processes 12 months of New York Yellow Taxi trip data for 2024.
-
-
 
 ### Data Ingestion
 
-
-
 Monthly Parquet files are loaded using Python and Polars. DuckDB is used to store and query the processed trip data. The ingestion workflow supports repeatable monthly processing.
-
-
 
 ### Data Validation
 
+The validation workflow applies the agreed data quality rules:
 
-
-The validation workflow checks trip records for data quality issues, including:
-
-
-
-\- Missing pickup and drop-off timestamps.
-
-\- Invalid timestamps where drop-off is earlier than or equal to pickup.
-
-\- Trip durations exceeding 24 hours.
-
-\- Missing or negative fare amounts.
-
-\- Missing or negative total amounts.
-
-\- Missing or negative trip distances.
-
-\- Missing or invalid pickup and drop-off zone IDs.
-
-
+- Missing pickup or drop-off timestamps are quarantined.
+- Trips where the drop-off timestamp is earlier than the pickup timestamp are quarantined.
+- Equal pickup and drop-off timestamps are allowed.
+- Negative trip distances are quarantined. Zero trip distance is allowed.
+- Invalid pickup or drop-off zone IDs are quarantined.
+- Trips exceeding 24 hours are not automatically quarantined.
+- Negative or missing fare amounts are not automatically quarantined.
+- Negative or missing total amounts are not automatically quarantined.
+- Exact and possible duplicates are reported separately and are not automatically deleted or quarantined.
 
 ### Quarantine Processing
 
+Records that fail the agreed validation rules are separated into the quarantine table with their corresponding validation reasons.
 
-
-Records that fail the validation rules are separated into a quarantine table. Each quarantined record contains the corresponding validation reason.
-
-
+The final validation results contain 1,575 quarantined records, all classified under the `INVALID_TIMESTAMPS` reason.
 
 Records that pass the validation rules are retained as clean records.
 
-
-
-Zero-distance trips are allowed. Only negative trip distances are considered invalid under the approved project rule.
-
-
-
 ### Repeatable Processing
 
-
-
-The workflow supports monthly reprocessing. When a month is processed again, the relevant month's clean and quarantined records are replaced, helping prevent duplicate data from repeated ingestion.
+The workflow supports monthly reprocessing. When a month is processed again, the corresponding month's clean and quarantined records are replaced, preventing duplicate records from repeated processing.
 
 ## 5. Duplicate Analysis Results
 
@@ -330,5 +302,3 @@ The analysis provided insights into trip demand by hour, weekday, month, and pic
 Automated tests, code quality checks, and GitHub Actions were used to support the reliability of the project workflow. Documentation and setup instructions were also prepared to help others understand and run the project.
 
 Overall, FleetSense provided practical experience in data engineering, data quality management, Python-based analytics, database operations, testing, and collaborative development.
-
-
