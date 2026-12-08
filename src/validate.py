@@ -1,4 +1,5 @@
-import argparse
+﻿import argparse
+from datetime import datetime
 from pathlib import Path
 
 import duckdb
@@ -18,8 +19,26 @@ REQUIRED_COLUMNS = [
 ]
 
 
+def validate_month_format(month: str) -> None:
+    """Check that the source month uses a valid YYYY-MM format."""
+
+    try:
+        parsed_month = datetime.strptime(month, "%Y-%m")
+    except ValueError as exc:
+        raise ValueError(
+            f"Invalid month '{month}'. Expected format: YYYY-MM."
+        ) from exc
+
+    if parsed_month.strftime("%Y-%m") != month:
+        raise ValueError(
+            f"Invalid month '{month}'. Expected format: YYYY-MM."
+        )
+
+
 def validate_month(month: str, db_path: Path = DB_PATH) -> dict[str, int]:
     """Validate one source month and replace its clean/quarantine partitions."""
+
+    validate_month_format(month)
 
     con = duckdb.connect(str(db_path))
 
