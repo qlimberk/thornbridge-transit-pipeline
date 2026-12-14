@@ -1,4 +1,4 @@
-.PHONY: setup skeleton test lint
+.PHONY: setup skeleton test lint features
 
 setup:
 	pip install -e ".[dev]"
@@ -10,3 +10,6 @@ skeleton:
 test:
 	ruff check .
 	pytest -v
+
+features:
+	.\.venv\Scripts\python.exe -m src.features
