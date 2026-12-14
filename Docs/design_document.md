@@ -194,3 +194,75 @@ Based on the generated monthly summary:
 The Top 10 Pickup Zones report and graph were generated using the January 2025 service-day trip dataset. The analysis includes trip counts, revenue and average fare for the top pickup zones.
 
 This analysis represents January data only and should not be interpreted as a full-year zone ranking.
+
+---
+
+## Phase 2: 7-Day Hourly Demand Forecasting (M2.1)
+
+---
+
+## 11. Phase 2: 7-Day Hourly Demand Forecasting (M2.1)
+
+### 11.1 Targets
+- **Prediction Target ($y_{z,t}$):** Hourly pickup trip count (`trip_count` from `hourly_demand_by_zone` / `agg_hourly_zone_demand`) per NYC TLC Taxi Zone ($z \in \{1 \dots 265\}$) at target timestamp $t$.
+- **Forecast Horizon:** **7 days (168 consecutive hours)** ahead, generated at forecast origin time $t_0$ for horizons $h \in \{1, 2, \dots, 168\}$ ($t = t_0 + h$).
+- **Primary Evaluation Metrics:** Weighted Mean Absolute Percentage Error (**wMAPE**) and Mean Absolute Error (**MAE**) across all active zone-hours, plus top-20 high-volume Manhattan and airport zone MAE.
+
+### 11.2 Feature List (Known at Forecast Origin $t_0$)
+All features are computed strictly from historical data available at or before forecast origin $t_0$ (zero future data leakage):
+- **Target Lags (Historical Demand at $t - k$):**
+  - `lag_168h` (exact same hour 7 days prior)
+  - `lag_336h` (exact same hour 14 days prior)
+  - `lag_504h` (exact same hour 21 days prior)
+  - `lag_672h` (exact same hour 28 days prior)
+  - *(Short lags such as `lag_1h` or `lag_24h` are excluded for direct 168-hour horizon inference because $t - 24$ is unknown when $h > 24$.)*
+- **Rolling Historical Statistics (Computed from $t - 168\text{h}$ backward):**
+  - `rolling_mean_4w_same_hour`: Mean demand for the same `(zone_id, day_of_week, hour_of_day)` over the preceding 4 weeks.
+  - `rolling_std_4w_same_hour`: Standard deviation for the same `(zone_id, day_of_week, hour_of_day)` over the preceding 4 weeks.
+  - `rolling_mean_7d_zone`: Average hourly demand in `zone_id` over the 7 days immediately preceding $t_0$.
+- **Calendar & Temporal Features (Deterministic for target timestamp $t$):**
+  - `hour_of_day` ($0\text{–}23$) + cyclical encodings (`sin_hour`, `cos_hour`)
+  - `day_of_week` ($1\text{–}7$) + cyclical encodings (`sin_dow`, `cos_dow`)
+  - `is_weekend` (boolean: Saturday/Sunday)
+  - `is_us_federal_holiday` (deterministic calendar lookup for NYC holidays)
+  - `month` ($1\text{–}12$)
+- **Static Spatial Metadata (From `dim_zones`):**
+  - `zone_id` (categorical encoding)
+  - `borough` (Manhattan, Queens, Brooklyn, Bronx, Staten Island, EWR)
+  - `service_zone` (Yellow Zone, Boro Zone, Airports, EWR)
+
+### 11.3 Time-Based Split Plan
+Random splitting is prohibited to prevent temporal data leakage. Using our 12-month 2025 dataset (`2025-01-01` through `2025-12-31`):
+- **Training Set (8 months):** `2025-01-01` to `2025-08-31` (used for model fitting and lag/rolling feature warm-up; first 28 days dropped from training loss where `lag_672h` is null).
+- **Validation Set (2 months):** `2025-09-01` to `2025-10-31` (used for hyperparameter tuning and feature selection via rolling-origin weekly backtests).
+- **Holdout Test Set (2 months):** `2025-11-01` to `2025-12-31` (untouched until final model evaluation, covering Thanksgiving and December holiday travel).
+
+### 11.4 Seasonal-Naive Baseline
+- **Definition:** For any target timestamp $t$ and zone $z$, the seasonal-naive baseline predicts the exact demand observed **7 days (168 hours) earlier**:
+  $$\hat{y}^{\text{naive}}_{z,t} = y_{z, t - 168}$$
+- **Rationale:** Weekly seasonality is the dominant driver of NYC taxi demand (weekday commuter peaks vs. weekend late-night demand). Any ML model must outperform this baseline on Validation and Test **MAE** and **wMAPE** to justify deployment.
+
+### 11.5 Forecasting API Contract
+- **Endpoint:** `POST /v1/forecast`
+- **Request Payload (JSON):**
+  ```json
+  {
+    "forecast_origin": "2025-12-01T00:00:00Z",
+    "horizon_hours": 168,
+    "zone_ids": [161, 237, 132]
+  }
+  
+  
+{
+  "model_version": "lgbm-demand-v1.0.0",
+  "forecast_origin": "2025-12-01T00:00:00Z",
+  "horizon_hours": 168,
+  "predictions": [
+    {
+      "zone_id": 161,
+      "timestamp": "2025-12-01T01:00:00Z",
+      "predicted_trips": 142.5,
+      "baseline_naive_trips": 138.0
+    }
+  ]
+}
