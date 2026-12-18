@@ -1,4 +1,5 @@
 import math
+
 import polars as pl
 
 US_FEDERAL_HOLIDAYS_2025 = {

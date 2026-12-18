@@ -1,5 +1,6 @@
-from datetime import datetime, timedelta
 import math
+from datetime import datetime, timedelta
+
 import polars as pl
 import pytest
 
