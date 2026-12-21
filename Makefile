@@ -7,6 +7,7 @@ skeleton:
 	python -m src.ingest --months 2025-01
 	python -m src.validate --months 2025-01
 
+
 test:
-	ruff check .
-	pytest -v
+	uv run ruff check .
+	uv run pytest -v
