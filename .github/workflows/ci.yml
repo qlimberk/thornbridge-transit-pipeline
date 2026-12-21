@@ -1,26 +1,3 @@
-name: "FleetSense - Week 2: Data Pipeline & Quality Validation"
-
-on: [push, pull_request]
-
-jobs:
-  test:
-    runs-on: ubuntu-latest
-
-    env:
-      PYTHONPATH: ${{ github.workspace }}
-
-    steps:
-      - uses: actions/checkout@v4
-
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.11"
-
-      - run: pip install -e ".[dev]"
-
-      - run: ruff check .
-
-      - run: pytest -v
 
 name: "FleetSense - Phase 2: Forecasting & Prediction"
 
@@ -34,9 +11,11 @@ jobs:
       PYTHONPATH: ${{ github.workspace }}
 
     steps:
-      - uses: actions/checkout@v4
+      - name: Checkout repository
+        uses: actions/checkout@v4
 
-      - uses: actions/setup-python@v5
+      - name: Set up Python
+        uses: actions/setup-python@v5
         with:
           python-version: "3.11"
 
@@ -51,4 +30,3 @@ jobs:
 
       - name: Run Pytest
         run: uv run pytest -v
-
