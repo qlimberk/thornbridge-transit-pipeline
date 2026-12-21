@@ -24,3 +24,4 @@ data/raw/
 data/processed/
 data/quarantine/
 .vscode/
+src/validate_backup.py
