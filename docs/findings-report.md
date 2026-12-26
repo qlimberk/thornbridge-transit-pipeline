@@ -77,3 +77,29 @@ Across `2024-02` through `2025-01`, our pipeline ingests, validates, and models 
 * **Repository Architecture & CI/CD:** Initialized the `thornbridge-transit-pipeline` repository, branch protection/PR workflow, `Makefile` reproducibility commands, `pyproject.toml`, and GitHub Actions CI (`.github/workflows/ci.yml` running `ruff` and `pytest`).
 * **Idempotent Ingestion & Quarantine Pipeline:** Built `src/ingest.py` (idempotent TLC Parquet & zone lookup loader with `ingestion_log`) and `src/validate.py` (reason-coded quarantine pipeline separating `clean_trips` from `quarantined_trips`).
 * **Star-Schema Warehouse & Cloud Deployment:** Authored `src/warehouse.sql` and `src/build_warehouse.py` (`dim_calendar`, `fact_trips`, `agg_hourly_zone_demand`, and CR-1 revenue columns), configured `src/app.py` with first-boot DuckDB auto-bootstrap for Streamlit Community Cloud, and built `src/generate_charts.py` for automated report generation.
+
+
+### Error Breakdown (Overall, Zone Group, Hour Band)
+
+| Segment Type | Segment | Model | MAE | wMAPE | vs. Seasonal-Naive (MAE) |
+| :--- | :--- | :--- | ---: | ---: | :--- |
+| Hour Band | 00-05 Late Night | rolling_4w_same_hour | 4.043 | 0.1348 | Wins (-2.420) |
+| Hour Band | 00-05 Late Night | seasonal_naive | 6.463 | 0.2155 | Baseline |
+| Hour Band | 06-09 AM Rush | rolling_4w_same_hour | 4.042 | 0.0566 | Wins (-2.422) |
+| Hour Band | 06-09 AM Rush | seasonal_naive | 6.463 | 0.0904 | Baseline |
+| Hour Band | 10-15 Midday | rolling_4w_same_hour | 4.039 | 0.0440 | Wins (-2.421) |
+| Hour Band | 10-15 Midday | seasonal_naive | 6.460 | 0.0704 | Baseline |
+| Hour Band | 16-19 PM Rush | rolling_4w_same_hour | 4.022 | 0.0646 | Wins (-2.439) |
+| Hour Band | 16-19 PM Rush | seasonal_naive | 6.460 | 0.1038 | Baseline |
+| Hour Band | 20-23 Evening | rolling_4w_same_hour | 4.033 | 0.1422 | Wins (-2.427) |
+| Hour Band | 20-23 Evening | seasonal_naive | 6.460 | 0.2277 | Baseline |
+| Overall | ALL | rolling_4w_same_hour | 4.037 | 0.0703 | Wins (-2.425) |
+| Overall | ALL | seasonal_naive | 6.461 | 0.1125 | Baseline |
+| Zone Group | Manhattan | rolling_4w_same_hour | 4.037 | 0.0720 | Wins (-2.424) |
+| Zone Group | Manhattan | seasonal_naive | 6.461 | 0.1152 | Baseline |
+| Zone Group | Queens | rolling_4w_same_hour | 4.036 | 0.0657 | Wins (-2.426) |
+| Zone Group | Queens | seasonal_naive | 6.462 | 0.1051 | Baseline |
+
+### Segments Where a Model Loses to Seasonal-Naive
+
+- None (all models beat or tie seasonal-naive across every segment).
