@@ -1,4 +1,5 @@
 from pathlib import Path
+
 import duckdb
 import polars as pl
 
@@ -25,8 +26,8 @@ def load_or_generate_hourly_data() -> tuple[pl.DataFrame, pl.DataFrame]:
         return hourly, zones
 
     # Fallback: synthetic 10-week series so the script runs end-to-end without local DuckDB
-    from datetime import datetime, timedelta
     import math
+    from datetime import datetime, timedelta
 
     start = datetime(2025, 1, 1, 0, 0)
     hours = 24 * 70  # 10 weeks
