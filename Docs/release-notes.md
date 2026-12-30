@@ -181,3 +181,50 @@ The project includes seven HTML analytical reports:
 Version 0.1.0 represents the initial project implementation covering data ingestion, validation, quarantine handling, data quality analysis, and seasonality reporting.
 
 
+
+## 9. Phase 2 Release – Version 2.0.0
+
+**Release Date:** 30 December 2026
+
+### Forecasting API
+
+- Implemented a FastAPI forecasting service.
+- Integrated the trained LightGBM forecasting model.
+- Added seven-day hourly demand forecasts.
+- Added support for forecasting up to three zones per request.
+- Added `/forecast` endpoint.
+- Added `/version` endpoint.
+- Published interactive OpenAPI documentation at `/docs`.
+
+### Deployment
+
+- Deployed the forecasting API using Render.
+- Deployment URL: https://fleetsense-forecast-api.onrender.com
+- API Version: 2.0.0
+- Deployment Status: Live
+
+### API Performance Benchmark
+
+Performance was measured against the deployed API using 50 sequential requests after a warm-up request.
+
+| Metric | Result |
+|---|---:|
+| Number of Requests | 50 |
+| Average Response Time | 121.03 ms |
+| P95 Response Time | 170.91 ms |
+| Maximum Response Time | 237.83 ms |
+| Required P95 Target | < 300 ms |
+| Benchmark Result | PASS |
+
+The deployed API achieved a P95 response time of 170.91 ms, meeting the required target of less than 300 ms.
+
+### API Endpoints
+
+- Forecast: `/forecast?zone_ids=1,2,3`
+- Version: `/version`
+- OpenAPI Documentation: `/docs`
+
+### Forecast Data Note
+
+The current forecast output uses the historical 2024 dataset and covers the forecast period from 1 January 2025 to 7 January 2025. It should not be interpreted as a live forecast for the current date.
+
