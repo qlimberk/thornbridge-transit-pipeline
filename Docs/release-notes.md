@@ -174,10 +174,19 @@ The project includes seven HTML analytical reports:
 
 
 
-## 8. Release Summary
+Version 0.1.0 represents the initial FleetSense implementation, covering data ingestion, validation, quarantine handling, data quality analysis, analytical reporting, demand forecasting, model evaluation, and MLflow experiment tracking.
+
+The project includes three forecasting models, with LightGBM selected based on the evaluated performance metrics.
 
 
 
-Version 0.1.0 represents the initial project implementation covering data ingestion, validation, quarantine handling, data quality analysis, and seasonality reporting.
+### Demand Forecasting and Machine Learning
 
+- Implemented Seasonal Naive forecasting.
+- Implemented Statsmodels Holt-Winters forecasting.
+- Implemented LightGBM demand forecasting.
+- Evaluated models using MAE, RMSE, and WAPE metrics.
+- Selected LightGBM based on the evaluated performance.
+- Integrated MLflow for experiment tracking and model management.
+- Generated zone-wise and hour-band model comparisons.
 

@@ -330,5 +330,31 @@ The analysis provided insights into trip demand by hour, weekday, month, and pic
 Automated tests, code quality checks, and GitHub Actions were used to support the reliability of the project workflow. Documentation and setup instructions were also prepared to help others understand and run the project.
 
 Overall, FleetSense provided practical experience in data engineering, data quality management, Python-based analytics, database operations, testing, and collaborative development.
+## 7. Demand Forecasting and Model Evaluation
 
+The Week 3 forecasting phase introduced machine learning and time-series models to predict hourly taxi demand across eligible pickup zones.
+
+### Models Evaluated
+
+Three forecasting models were implemented and evaluated:
+
+- Seasonal Naive
+- Statsmodels Holt-Winters
+- LightGBM
+
+### Model Performance
+
+| Model | MAE | RMSE | WAPE |
+|---|---:|---:|---:|
+| LightGBM | 13.61 | 22.93 | 15.55% |
+| Seasonal Naive | 24.84 | 47.03 | 28.37% |
+| Statsmodels | 672.89 | 5122.20 | 768.69% |
+
+LightGBM achieved the lowest MAE and WAPE among the evaluated models and was selected as the preferred forecasting model.
+
+### MLflow Experiment Tracking
+
+MLflow was integrated to track forecasting experiments and model performance.
+
+- Experiment: FleetSense-D
 
