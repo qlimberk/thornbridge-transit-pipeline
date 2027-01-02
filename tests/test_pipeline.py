@@ -323,7 +323,7 @@ def test_validate_month_applies_business_rules(tmp_path: Path):
         assert "NEGATIVE_DISTANCE" in all_reasons
         assert "NEGATIVE_FARE" in all_reasons
         assert "NEGATIVE_TOTAL" in all_reasons
-        assert "INVALID_TIMESTAMPS" in all_reasons
+        assert "INVALID_TIMESTAMP_ORDER" in all_reasons
         assert "DURATION_OVER_24_HOURS" in all_reasons
         assert "UNKNOWN_PICKUP_ZONE" in all_reasons
         assert "MISSING_PICKUP_TIMESTAMP" in all_reasons
