@@ -16,6 +16,10 @@ def query(sql: str) -> pl.DataFrame:
 
 
 def generate_all_charts() -> None:
+    if not DB_PATH.exists():
+        raise FileNotFoundError(
+            f"Warehouse database not found at {DB_PATH}. Run 'make build' first."
+        )
     OUT_DIR.mkdir(parents=True, exist_ok=True)
     plt.style.use("seaborn-v0_8-whitegrid")
 

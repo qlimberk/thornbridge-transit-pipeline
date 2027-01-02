@@ -2,8 +2,9 @@ from pathlib import Path
 
 import duckdb
 
-DB_PATH = Path("data/fleetsense.duckdb")
-SQL_PATH = Path("src/warehouse.sql")
+PROJECT_ROOT = Path(__file__).resolve().parent.parent
+DB_PATH = PROJECT_ROOT / "data" / "fleetsense.duckdb"
+SQL_PATH = PROJECT_ROOT / "src" / "warehouse.sql"
 
 
 def build_warehouse(db_path: Path = DB_PATH) -> dict[str, int]:
