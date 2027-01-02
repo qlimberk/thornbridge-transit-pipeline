@@ -4,7 +4,7 @@ from pathlib import Path
 import duckdb
 import polars as pl
 
-DB_PATH = Path("D:/FleetSenseData/fleetsense.duckdb")
+DB_PATH = Path("data/fleetsense.duckdb")
 
 
 def validate_month(month: str, db_path: Path = DB_PATH) -> dict[str, int]:

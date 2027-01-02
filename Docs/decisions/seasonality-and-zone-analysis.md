@@ -1,4 +1,4 @@
-@'
+
 # Seasonality and Zone Analysis - Decision Log
 
 **Date:** 22 November 2026

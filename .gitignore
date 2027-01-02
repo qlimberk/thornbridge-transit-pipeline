@@ -25,3 +25,10 @@ data/processed/
 data/quarantine/
 .vscode/
 src/validate_backup.py
+
+# MLflow local tracking database
+mlflow.db
+ 
+# MLflow generated files 
+mlruns/ 
+reports/mlflow/

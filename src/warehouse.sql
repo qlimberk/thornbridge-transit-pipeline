@@ -2,8 +2,8 @@
 CREATE OR REPLACE TABLE dim_calendar AS
 WITH bounds AS (
     SELECT
-        MIN(CAST(tpep_pickup_datetime AS DATE)) AS min_date,
-        MAX(CAST(tpep_pickup_datetime AS DATE)) AS max_date
+        MIN(CAST(tpep_pickup_datetime - INTERVAL '4 hours' AS DATE)) AS min_date,
+       MAX(CAST(tpep_pickup_datetime - INTERVAL '4 hours' AS DATE)) AS max_date
     FROM clean_trips
 ),
 dates AS (
@@ -29,7 +29,7 @@ SELECT
     VendorID AS vendor_id,
     tpep_pickup_datetime AS pickup_datetime,
     tpep_dropoff_datetime AS dropoff_datetime,
-    CAST(tpep_pickup_datetime AS DATE) AS pickup_date,
+    CAST(tpep_pickup_datetime - INTERVAL '4 hours' AS DATE) AS pickup_date,
     DATE_TRUNC('hour', tpep_pickup_datetime) AS pickup_hour,
     EXTRACT(HOUR FROM tpep_pickup_datetime) AS hour_of_day,
     PULocationID AS pickup_zone_id,

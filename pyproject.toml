@@ -9,6 +9,9 @@ dependencies = [
     "pandera[polars]>=0.20.0",
     "httpx>=0.27.0",
     "streamlit>=1.39.0",
+    "mlflow>=3.19.0",
+    "statsmodels>=0.15.0",
+    "lightgbm>=4.7.0",
 ]
 
 [project.optional-dependencies]
