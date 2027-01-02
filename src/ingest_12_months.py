@@ -2,7 +2,7 @@ from pathlib import Path
 from shutil import copyfileobj
 from urllib.request import urlopen
 
-from get_month_url import get_month_url
+from src.get_month_url import get_month_url
 
 # Project root
 PROJECT_ROOT = Path(__file__).resolve().parent.parent

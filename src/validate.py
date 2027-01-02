@@ -1,3 +1,4 @@
+
 import argparse
 from pathlib import Path
 
@@ -6,17 +7,14 @@ import polars as pl
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 DB_PATH = PROJECT_ROOT / "data" / "fleetsense.duckdb"
-
 REQUIRED_COLUMNS = [
     "tpep_pickup_datetime",
     "tpep_dropoff_datetime",
     "trip_distance",
     "fare_amount",
-    "total_amount",
     "PULocationID",
     "DOLocationID",
 ]
-
 
 def validate_month(month: str, db_path: Path = DB_PATH) -> dict[str, int]:
     """Validate one source month and replace its clean/quarantine partitions."""
@@ -25,9 +23,9 @@ def validate_month(month: str, db_path: Path = DB_PATH) -> dict[str, int]:
 
     try:
         df = pl.from_arrow(
-            con.sql(
+            con.execute(
                 "SELECT * FROM raw_trips WHERE source_month = ?",
-                params=[month],
+                [month],
             ).to_arrow_table()
         )
 
@@ -50,6 +48,8 @@ def validate_month(month: str, db_path: Path = DB_PATH) -> dict[str, int]:
 
         pickup = pl.col("tpep_pickup_datetime")
         dropoff = pl.col("tpep_dropoff_datetime")
+        fare = pl.col("fare_amount")
+        distance = pl.col("trip_distance")
 
         reason_expressions = [
             pl.when(pickup.is_null())
@@ -63,8 +63,7 @@ def validate_month(month: str, db_path: Path = DB_PATH) -> dict[str, int]:
                 & dropoff.is_not_null()
                 & (dropoff <= pickup)
             )
-            .then(pl.lit("INVALID_TIMESTAMPS")),
-
+            .then(pl.lit("INVALID_TIMESTAMP_ORDER")),
             pl.when(
                 pickup.is_not_null()
                 & dropoff.is_not_null()
@@ -72,22 +71,26 @@ def validate_month(month: str, db_path: Path = DB_PATH) -> dict[str, int]:
             )
             .then(pl.lit("DURATION_OVER_24_HOURS")),
 
-            pl.when(pl.col("fare_amount").is_null())
+            pl.when(fare.is_null() | fare.is_nan())
             .then(pl.lit("MISSING_FARE")),
 
-            pl.when(pl.col("fare_amount") < 0)
+            pl.when(fare < 0)
             .then(pl.lit("NEGATIVE_FARE")),
 
-            pl.when(pl.col("total_amount").is_null())
-            .then(pl.lit("MISSING_TOTAL_AMOUNT")),
-
-            pl.when(pl.col("total_amount") < 0)
-            .then(pl.lit("NEGATIVE_TOTAL")),
-
-            pl.when(pl.col("trip_distance").is_null())
+            *(
+                [
+                    pl.when(pl.col("total_amount").is_null())
+                    .then(pl.lit("MISSING_TOTAL_AMOUNT")),
+                    pl.when(pl.col("total_amount") < 0)
+                    .then(pl.lit("NEGATIVE_TOTAL")),
+                ]
+                if "total_amount" in df.columns
+                else []
+            ),
+            pl.when(distance.is_null())
             .then(pl.lit("MISSING_TRIP_DISTANCE")),
 
-            pl.when(pl.col("trip_distance") < 0)
+            pl.when(distance < 0)
             .then(pl.lit("NEGATIVE_DISTANCE")),
 
             pl.when(
@@ -106,7 +109,7 @@ def validate_month(month: str, db_path: Path = DB_PATH) -> dict[str, int]:
         df = df.with_columns(
             pl.concat_str(
                 reason_expressions,
-                separator=";",
+                separator="|",
                 ignore_nulls=True,
             ).replace("", None).alias("quarantine_reason")
         )
@@ -119,8 +122,15 @@ def validate_month(month: str, db_path: Path = DB_PATH) -> dict[str, int]:
             pl.col("quarantine_reason").is_null()
         ).drop("quarantine_reason")
 
-        # Replace only this month's partition.
-        # The transaction prevents partial writes if an operation fails.
+        stats = {
+            "rows_in": len(df),
+            "rows_clean": len(clean_df),
+            "rows_quarantined": len(quarantine_df),
+        }
+
+        con.register("clean_df", clean_df)
+        con.register("quarantine_df", quarantine_df)
+
         con.execute("BEGIN TRANSACTION")
 
         con.execute(
@@ -131,7 +141,9 @@ def validate_month(month: str, db_path: Path = DB_PATH) -> dict[str, int]:
             "DELETE FROM clean_trips WHERE source_month = ?",
             [month],
         )
-        con.execute("INSERT INTO clean_trips SELECT * FROM clean_df")
+        con.execute(
+            "INSERT INTO clean_trips SELECT * FROM clean_df"
+        )
 
         con.execute(
             "CREATE TABLE IF NOT EXISTS quarantined_trips "
@@ -145,13 +157,28 @@ def validate_month(month: str, db_path: Path = DB_PATH) -> dict[str, int]:
             "INSERT INTO quarantined_trips SELECT * FROM quarantine_df"
         )
 
-        con.execute("COMMIT")
+        con.execute("""
+            CREATE TABLE IF NOT EXISTS validation_run_log (
+                month VARCHAR PRIMARY KEY,
+                rows_in BIGINT,
+                rows_clean BIGINT,
+                rows_quarantined BIGINT,
+                run_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+            )
+        """)
 
-        stats = {
-            "rows_in": len(df),
-            "rows_clean": len(clean_df),
-            "rows_quarantined": len(quarantine_df),
-        }
+        con.execute("""
+            INSERT OR REPLACE INTO validation_run_log
+            (month, rows_in, rows_clean, rows_quarantined, run_at)
+            VALUES (?, ?, ?, ?, CURRENT_TIMESTAMP)
+        """, [
+            month,
+            stats["rows_in"],
+            stats["rows_clean"],
+            stats["rows_quarantined"],
+        ])
+
+        con.execute("COMMIT")
 
         print(
             f"[QUALITY {month}] "
@@ -171,7 +198,6 @@ def validate_month(month: str, db_path: Path = DB_PATH) -> dict[str, int]:
 
     finally:
         con.close()
-
 
 
 TRIP_COLUMNS = [
@@ -201,23 +227,21 @@ def report_exact_duplicates(
     db_path: Path = DB_PATH,
     output_path: Path | None = None,
 ) -> dict[str, int]:
-    """Report exact duplicate trips without deleting or quarantining records."""
+    """Report exact duplicate trips without deleting records."""
 
     if output_path is None:
         output_path = PROJECT_ROOT / "reports" / "quality" / "exact_duplicates.csv"
 
     output_path.parent.mkdir(parents=True, exist_ok=True)
-
     con = duckdb.connect(str(db_path), read_only=True)
 
     try:
         columns_sql = ", ".join(f'"{column}"' for column in TRIP_COLUMNS)
 
-        duplicate_query = f"""
-            SELECT
-                {columns_sql},
-                COUNT(*) AS occurrence_count,
-                COUNT(*) - 1 AS extra_records
+        query = f"""
+            SELECT {columns_sql},
+                   COUNT(*) AS occurrence_count,
+                   COUNT(*) - 1 AS extra_records
             FROM raw_trips
             GROUP BY {columns_sql}
             HAVING COUNT(*) > 1
@@ -225,9 +249,8 @@ def report_exact_duplicates(
         """
 
         duplicates = pl.from_arrow(
-            con.execute(duplicate_query).to_arrow_table()
+            con.execute(query).to_arrow_table()
         )
-
         duplicates.write_csv(output_path)
 
         stats = {
@@ -266,7 +289,7 @@ def report_possible_duplicates(
     db_path: Path = DB_PATH,
     output_path: Path | None = None,
 ) -> dict[str, int]:
-    """Report possible duplicate trips without deleting or quarantining records."""
+    """Report possible duplicate trips without deleting records."""
 
     if output_path is None:
         output_path = (
@@ -274,7 +297,6 @@ def report_possible_duplicates(
         )
 
     output_path.parent.mkdir(parents=True, exist_ok=True)
-
     con = duckdb.connect(str(db_path), read_only=True)
 
     try:
@@ -282,11 +304,10 @@ def report_possible_duplicates(
             f'"{column}"' for column in POSSIBLE_DUPLICATE_COLUMNS
         )
 
-        duplicate_query = f"""
-            SELECT
-                {columns_sql},
-                COUNT(*) AS occurrence_count,
-                COUNT(*) - 1 AS extra_records
+        query = f"""
+            SELECT {columns_sql},
+                   COUNT(*) AS occurrence_count,
+                   COUNT(*) - 1 AS extra_records
             FROM raw_trips
             GROUP BY {columns_sql}
             HAVING COUNT(*) > 1
@@ -294,9 +315,8 @@ def report_possible_duplicates(
         """
 
         duplicates = pl.from_arrow(
-            con.sql(duplicate_query).to_arrow_table()
+            con.execute(query).to_arrow_table()
         )
-
         duplicates.write_csv(output_path)
 
         stats = {
@@ -319,6 +339,7 @@ def report_possible_duplicates(
 
     finally:
         con.close()
+
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
